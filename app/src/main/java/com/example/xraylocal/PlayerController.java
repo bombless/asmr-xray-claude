@@ -47,7 +47,7 @@ final class PlayerController {
     private boolean loading;
     private String error;
     private int generation;
-    private WifiManager.WifiLock wifiLock;
+    private WifiManager.WifiLock wifiLock;\n    private final PowerManager powerManager = (PowerManager) App.instance.getSystemService(Context.POWER_SERVICE);
 
     private PlayerController() {}
 
@@ -70,7 +70,7 @@ final class PlayerController {
     AsmrApi.Node current() { return hasTrack() ? queue.get(index) : null; }
     boolean isLoading() { return loading; }
     boolean isPlaying() { return mp != null && prepared && mp.isPlaying(); }
-    String error() { return error; }
+    String error() { return error; }\n\n    String debugState() {\n        String media = "null";\n        try { if (mp != null) media = "playing=" + mp.isPlaying() + ",pos=" + mp.getCurrentPosition() + ",duration=" + mp.getDuration(); }\n        catch (Throwable t) { media = "stateError=" + t.getClass().getSimpleName() + ":" + t.getMessage(); }\n        boolean interactive = false;\n        try { interactive = powerManager != null && powerManager.isInteractive(); } catch (Throwable ignored) {}\n        return "gen=" + generation + ",idx=" + index + ",prepared=" + prepared + ",loading=" + loading\n                + ",error=" + error + ",media{" + media + "},screenInteractive=" + interactive\n                + ",wifiLockHeld=" + (wifiLock != null && wifiLock.isHeld())\n                + ",source{" + (source == null ? "null" : source.debugState()) + "}";\n    }
     boolean hasPrev() { return index > 0; }
     boolean hasNext() { return index + 1 < queue.size(); }
     int position() { return mp != null && prepared ? mp.getCurrentPosition() : 0; }
@@ -140,12 +140,12 @@ final class PlayerController {
         error = null;
         changed();
 
-        final AsmrApi.Node node = queue.get(idx);
+        android.util.Log.i("AsmrPlayer", "START gen=" + gen + " idx=" + idx + " queue=" + queue.size()\n                + " xray=" + AppSettings.useXray() + " lowQuality=" + AppSettings.lowQuality());\n        final AsmrApi.Node node = queue.get(idx);
         final boolean low = AppSettings.lowQuality() && !node.lowUrl.isEmpty();
         io.execute(() -> {
             try {
                 String url = low ? node.lowUrl : node.streamUrl;
-                long size = (low || node.size <= 0) ? HttpMediaDataSource.probeSize(url) : node.size;
+                long size = (low || node.size <= 0) ? HttpMediaDataSource.probeSize(url) : node.size;\n                android.util.Log.i("AsmrPlayer", "SOURCE_READY gen=" + gen + " size=" + size + " low=" + low);
                 final HttpMediaDataSource ds = new HttpMediaDataSource(url, size);
                 main.post(() -> {
                     if (gen != generation) { ds.close(); return; }
@@ -154,7 +154,7 @@ final class PlayerController {
             } catch (final Throwable t) {
                 main.post(() -> {
                     if (gen != generation) return;
-                    fail(t.getMessage() == null ? t.getClass().getSimpleName() : t.getMessage());
+                    android.util.Log.e("AsmrPlayer", "SOURCE_CREATE_FAILED gen=" + gen, t);\n                    fail(t.getMessage() == null ? t.getClass().getSimpleName() : t.getMessage());
                 });
             }
         });
@@ -170,7 +170,7 @@ final class PlayerController {
                     .setUsage(AudioAttributes.USAGE_MEDIA)
                     .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build());
             p.setWakeMode(App.instance, PowerManager.PARTIAL_WAKE_LOCK);
-            p.setOnPreparedListener(m -> {
+            p.setOnPreparedListener(m -> {\n                android.util.Log.i("AsmrPlayer", "MEDIA_PREPARED gen=" + gen);
                 if (gen != generation) return;
                 prepared = true;
                 loading = false;
@@ -178,13 +178,13 @@ final class PlayerController {
                 acquireWifi();
                 changed();
             });
-            p.setOnCompletionListener(m -> {
+            p.setOnInfoListener((m, what, extra) -> {\n                android.util.Log.i("AsmrPlayer", "MEDIA_INFO gen=" + gen + " what=" + what + " extra=" + extra);\n                return false;\n            });\n            p.setOnBufferingUpdateListener((m, percent) ->\n                    android.util.Log.d("AsmrPlayer", "MEDIA_BUFFER gen=" + gen + " percent=" + percent));\n            p.setOnCompletionListener(m -> {\n                android.util.Log.i("AsmrPlayer", "MEDIA_COMPLETED gen=" + gen);
                 if (gen != generation) return;
                 if (hasNext()) start(index + 1);
                 else { releaseWifi(); changed(); }
             });
             p.setOnErrorListener((m, what, extra) -> {
-                if (gen == generation) fail("播放出错 (" + what + "/" + extra + ")");
+                android.util.Log.e("AsmrPlayer", "MEDIA_ERROR gen=" + gen + " what=" + what + " extra=" + extra);\n                if (gen == generation) fail("播放出错 (" + what + "/" + extra + ")");
                 return true;
             });
             p.setDataSource(ds);
@@ -194,7 +194,7 @@ final class PlayerController {
         }
     }
 
-    private void fail(String msg) {
+    private void fail(String msg) {\n        android.util.Log.e("AsmrPlayer", "PLAYER_FAIL gen=" + generation + " msg=" + msg + " state=" + debugState());
         releasePlayer();
         loading = false;
         error = msg;
@@ -230,11 +230,11 @@ final class PlayerController {
                 wifiLock = wm.createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "asmr-xray");
                 wifiLock.setReferenceCounted(false);
             }
-            if (!wifiLock.isHeld()) wifiLock.acquire();
+            if (!wifiLock.isHeld()) { wifiLock.acquire(); android.util.Log.i("AsmrPlayer", "WIFI_LOCK acquired"); }
         } catch (Throwable ignored) { }
     }
 
     private void releaseWifi() {
-        try { if (wifiLock != null && wifiLock.isHeld()) wifiLock.release(); } catch (Throwable ignored) { }
+        try { if (wifiLock != null && wifiLock.isHeld()) { wifiLock.release(); android.util.Log.i("AsmrPlayer", "WIFI_LOCK released"); } }\n        catch (Throwable t) { android.util.Log.e("AsmrPlayer", "WIFI_LOCK release failed", t); }
     }
 }
