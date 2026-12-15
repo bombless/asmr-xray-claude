@@ -186,7 +186,7 @@ final class Net {
         return sslFactory;
     }
 
-    private static void connect(Conn c, String host, int port, boolean xray) throws IOException {
+    private static void connect(Conn c, String host, int port, boolean xray) throws IOException {\n        long started = System.currentTimeMillis();\n        android.util.Log.i("AsmrNet", "CONNECT_BEGIN host=" + host + ":" + port + " xray=" + xray);
         Socket raw;
         if (xray) {
             raw = XrayCore.dial(host, port);
@@ -200,7 +200,7 @@ final class Net {
         SSLSocket ssl = (SSLSocket) factory().createSocket(raw, host, port, true);
         c.ssl = ssl;
         ssl.setSoTimeout(30_000); // enforced for direct sockets; Xray streams rely on the watchdog
-        ssl.startHandshake();
+        ssl.startHandshake();\n        android.util.Log.i("AsmrNet", "CONNECT_OK host=" + host + ":" + port + " xray=" + xray + " elapsed=" + (System.currentTimeMillis()-started) + "ms");
         if (!HttpsURLConnection.getDefaultHostnameVerifier().verify(host, ssl.getSession())) {
             throw new SSLPeerUnverifiedException("Hostname not verified: " + host);
         }
@@ -426,7 +426,7 @@ final class Net {
             cancelWd();
             final Conn c = conn;
             if (c == null) return;
-            wd = WATCHDOG.schedule(c::closeQuiet, ms, TimeUnit.MILLISECONDS);
+            wd = WATCHDOG.schedule(() -> {\n                android.util.Log.e("AsmrNet", "WATCHDOG_TIMEOUT after=" + ms + "ms closing connection");\n                c.closeQuiet();\n            }, ms, TimeUnit.MILLISECONDS);
         }
 
         private synchronized void cancelWd() {
