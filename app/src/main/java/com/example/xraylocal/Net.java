@@ -187,6 +187,8 @@ final class Net {
     }
 
     private static void connect(Conn c, String host, int port, boolean xray) throws IOException {
+        long started = System.currentTimeMillis();
+        android.util.Log.i("AsmrNet", "CONNECT_BEGIN host=" + host + ":" + port + " xray=" + xray);
         Socket raw;
         if (xray) {
             raw = XrayCore.dial(host, port);
@@ -201,6 +203,7 @@ final class Net {
         c.ssl = ssl;
         ssl.setSoTimeout(30_000); // enforced for direct sockets; Xray streams rely on the watchdog
         ssl.startHandshake();
+        android.util.Log.i("AsmrNet", "CONNECT_OK host=" + host + ":" + port + " xray=" + xray + " elapsed=" + (System.currentTimeMillis()-started) + "ms");
         if (!HttpsURLConnection.getDefaultHostnameVerifier().verify(host, ssl.getSession())) {
             throw new SSLPeerUnverifiedException("Hostname not verified: " + host);
         }
@@ -230,6 +233,8 @@ final class Net {
                 if (body != null) c.out.write(body);
                 c.out.flush();
                 readHead(r, c);
+                android.util.Log.d("AsmrNet", "HTTP_RESPONSE host=" + host + " status=" + r.status
+                        + " range=" + (extra == null ? "" : extra.get("Range")) + " reused=" + reused);
                 return r;
             } catch (IOException e) {
                 r.abort();
@@ -327,7 +332,8 @@ final class Net {
         int ch;
         while ((ch = in.read()) != -1) {
             any = true;
-            if (ch == '\n') break;
+            if (ch == '
+') break;
             if (ch != '\r') sb.append((char) ch);
             if (sb.length() > 65536) throw new IOException("header line too long");
         }
@@ -426,7 +432,10 @@ final class Net {
             cancelWd();
             final Conn c = conn;
             if (c == null) return;
-            wd = WATCHDOG.schedule(c::closeQuiet, ms, TimeUnit.MILLISECONDS);
+            wd = WATCHDOG.schedule(() -> {
+                android.util.Log.e("AsmrNet", "WATCHDOG_TIMEOUT after=" + ms + "ms closing connection");
+                c.closeQuiet();
+            }, ms, TimeUnit.MILLISECONDS);
         }
 
         private synchronized void cancelWd() {

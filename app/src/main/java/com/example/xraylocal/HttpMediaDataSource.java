@@ -28,6 +28,14 @@ final class HttpMediaDataSource extends MediaDataSource {
     private final String url;
     private final long size;
     private volatile boolean closed;
+    private long totalBytesRead;
+    private long cacheHits;
+    private long cacheMisses;
+    private long fetchFailures;
+    private long totalBytesRead;
+    private long cacheHits;
+    private long cacheMisses;
+    private long fetchFailures;
 
     private final LinkedHashMap<Integer, byte[]> cache =
             new LinkedHashMap<Integer, byte[]>(16, 0.75f, true) {
@@ -72,12 +80,31 @@ final class HttpMediaDataSource extends MediaDataSource {
 
     @Override public long getSize() { return size; }
 
+    synchronized String debugState() {
+        return "closed=" + closed + ",size=" + size + ",bytesRead=" + totalBytesRead
+                + ",cacheHits=" + cacheHits + ",cacheMisses=" + cacheMisses
+                + ",inflight=" + inflight.size() + ",activeHttp=" + active.size() + ",fetchFailures=" + fetchFailures;
+    }
+
+    synchronized String debugState() {
+        return "closed=" + closed + ",size=" + size + ",bytesRead=" + totalBytesRead
+                + ",cacheHits=" + cacheHits + ",cacheMisses=" + cacheMisses
+                + ",inflight=" + inflight.size() + ",activeHttp=" + active.size() + ",fetchFailures=" + fetchFailures;
+    }
+
     @Override public int readAt(long position, byte[] buffer, int offset, int length) throws IOException {
         if (closed) throw new IOException("closed");
         if (position < 0 || position >= size) return -1;
         if (length == 0) return 0;
         long t0 = System.currentTimeMillis();
-        int r = readAt0(position, buffer, offset, length);
+        int r;
+        try { r = readAt0(position, buffer, offset, length); }
+        catch (IOException e) {
+            android.util.Log.e("AsmrMedia", "READ_FAILED pos=" + position + " len=" + length + " state=" + debugState(), e);
+            throw e;
+        }
+        synchronized (this) { if (r > 0) totalBytesRead += r; }
+        synchronized (this) { if (r > 0) totalBytesRead += r; }
         android.util.Log.d("AsmrMedia", "readAt pos=" + position + " len=" + length + " -> " + r
                 + " in " + (System.currentTimeMillis() - t0) + "ms");
         return r;
@@ -105,7 +132,8 @@ final class HttpMediaDataSource extends MediaDataSource {
         Future<byte[]> f;
         synchronized (this) {
             byte[] hit = cache.get(bi);
-            if (hit != null) return hit;
+            if (hit != null) { cacheHits++; return hit; }
+            cacheMisses++;
             f = inflight.get(bi);
             if (f == null) {
                 if (closed) throw new IOException("closed");
@@ -113,10 +141,15 @@ final class HttpMediaDataSource extends MediaDataSource {
                 catch (java.util.concurrent.RejectedExecutionException e) { throw new IOException("closed"); }
             }
         }
+        long waitStart = System.currentTimeMillis();
         try {
-            return f.get();
+            byte[] result = f.get();
+            long waited = System.currentTimeMillis() - waitStart;
+            if (waited > 500) android.util.Log.w("AsmrMedia", "BLOCK_WAIT block=" + bi + " waited=" + waited + "ms");
+            return result;
         } catch (ExecutionException e) {
             Throwable c = e.getCause();
+            android.util.Log.e("AsmrMedia", "BLOCK_FAILED block=" + bi + " waited=" + (System.currentTimeMillis()-waitStart) + "ms", c);
             throw (c instanceof IOException) ? (IOException) c : new IOException(c);
         } catch (CancellationException e) {
             throw new IOException("cancelled");
@@ -177,6 +210,8 @@ final class HttpMediaDataSource extends MediaDataSource {
                 throw new IOException("HTTP " + r.status + (r.status == 200 ? " (服务器忽略了 Range)" : ""));
             } catch (IOException e) {
                 last = e;
+                synchronized (this) { fetchFailures++; }
+                android.util.Log.w("AsmrMedia", "FETCH_RETRY block=" + bi + " attempt=" + attempt + " elapsed=" + (System.currentTimeMillis()-tf) + "ms closed=" + closed, e);
                 if (closed) break;
                 try { Thread.sleep(300L * attempt); } catch (InterruptedException ie) {
                     Thread.currentThread().interrupt();
@@ -205,6 +240,7 @@ final class HttpMediaDataSource extends MediaDataSource {
         Set<Net.Response> toAbort;
         synchronized (this) {
             if (closed) return;
+            android.util.Log.i("AsmrMedia", "CLOSE " + debugState());
             closed = true;
             for (Future<byte[]> f : inflight.values()) f.cancel(true);
             toAbort = new HashSet<>(active);
