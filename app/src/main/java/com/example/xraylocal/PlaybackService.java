@@ -21,7 +21,9 @@ import android.media.MediaMetadata;
 import android.media.session.MediaSession;
 import android.media.session.PlaybackState;
 import android.os.Build;
-import android.os.IBinder;\nimport android.os.Handler;\nimport android.os.Looper;
+import android.os.IBinder;
+import android.os.Handler;
+import android.os.Looper;
 import android.os.SystemClock;
 
 /**
@@ -40,7 +42,20 @@ public final class PlaybackService extends Service implements PlayerController.L
     private MediaSession mediaSession;
     private AudioManager audioManager;
     private AudioFocusRequest audioFocusRequest;
-    private boolean isNoisyRegistered = false;\n    private final Handler diagHandler = new Handler(Looper.getMainLooper());\n    private final Runnable diagHeartbeat = new Runnable() {\n        @Override public void run() {\n            PlayerController pc = PlayerController.get();\n            android.util.Log.i("AsmrDiag", "HEARTBEAT serviceAlive=true " + pc.debugState());\n            diagHandler.postDelayed(this, 15000);\n        }\n    };\n    private final BroadcastReceiver screenReceiver = new BroadcastReceiver() {\n        @Override public void onReceive(Context context, Intent intent) {\n            android.util.Log.w("AsmrDiag", "SCREEN_EVENT action=" + intent.getAction() + " " + PlayerController.get().debugState());\n        }\n    };
+    private boolean isNoisyRegistered = false;
+    private final Handler diagHandler = new Handler(Looper.getMainLooper());
+    private final Runnable diagHeartbeat = new Runnable() {
+        @Override public void run() {
+            PlayerController pc = PlayerController.get();
+            android.util.Log.i("AsmrDiag", "HEARTBEAT serviceAlive=true " + pc.debugState());
+            diagHandler.postDelayed(this, 15000);
+        }
+    };
+    private final BroadcastReceiver screenReceiver = new BroadcastReceiver() {
+        @Override public void onReceive(Context context, Intent intent) {
+            android.util.Log.w("AsmrDiag", "SCREEN_EVENT action=" + intent.getAction() + " " + PlayerController.get().debugState());
+        }
+    };
 
     private String lastCoverUrl = "";
     private Bitmap lastCoverBitmap = null;
@@ -59,7 +74,8 @@ public final class PlaybackService extends Service implements PlayerController.L
 
     private final AudioManager.OnAudioFocusChangeListener focusListener = new AudioManager.OnAudioFocusChangeListener() {
         @Override
-        public void onAudioFocusChange(int focusChange) {\n            android.util.Log.w("AsmrDiag", "AUDIO_FOCUS_CHANGE value=" + focusChange + " " + PlayerController.get().debugState());
+        public void onAudioFocusChange(int focusChange) {
+            android.util.Log.w("AsmrDiag", "AUDIO_FOCUS_CHANGE value=" + focusChange + " " + PlayerController.get().debugState());
             if (focusChange == AudioManager.AUDIOFOCUS_LOSS || focusChange == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT) {
                 PlayerController pc = PlayerController.get();
                 if (pc.isPlaying()) {
@@ -115,7 +131,8 @@ public final class PlaybackService extends Service implements PlayerController.L
     }
 
     @Override
-    public int onStartCommand(Intent intent, int flags, int startId) {\n        android.util.Log.i("AsmrDiag", "SERVICE onStartCommand action=" + (intent == null ? "null" : intent.getAction()) + " flags=" + flags + " startId=" + startId);
+    public int onStartCommand(Intent intent, int flags, int startId) {
+        android.util.Log.i("AsmrDiag", "SERVICE onStartCommand action=" + (intent == null ? "null" : intent.getAction()) + " flags=" + flags + " startId=" + startId);
         createNotificationChannel();
         initMediaSession();
 
@@ -161,7 +178,8 @@ public final class PlaybackService extends Service implements PlayerController.L
     }
 
     @Override
-    public void onPlayerChanged() {\n        android.util.Log.i("AsmrDiag", "PLAYER_CHANGED " + PlayerController.get().debugState());
+    public void onPlayerChanged() {
+        android.util.Log.i("AsmrDiag", "PLAYER_CHANGED " + PlayerController.get().debugState());
         PlayerController pc = PlayerController.get();
         if (!pc.hasTrack()) {
             abandonAudioFocus();
@@ -417,7 +435,8 @@ public final class PlaybackService extends Service implements PlayerController.L
     }
 
     @Override
-    public void onTaskRemoved(Intent rootIntent) {\n        android.util.Log.w("AsmrDiag", "SERVICE onTaskRemoved");
+    public void onTaskRemoved(Intent rootIntent) {
+        android.util.Log.w("AsmrDiag", "SERVICE onTaskRemoved");
         PlayerController pc = PlayerController.get();
         if (!pc.isPlaying()) {
             abandonAudioFocus();
@@ -429,7 +448,10 @@ public final class PlaybackService extends Service implements PlayerController.L
     }
 
     @Override
-    public void onDestroy() {\n        android.util.Log.w("AsmrDiag", "SERVICE onDestroy");\n        diagHandler.removeCallbacks(diagHeartbeat);\n        try { unregisterReceiver(screenReceiver); } catch (Throwable ignored) {}
+    public void onDestroy() {
+        android.util.Log.w("AsmrDiag", "SERVICE onDestroy");
+        diagHandler.removeCallbacks(diagHeartbeat);
+        try { unregisterReceiver(screenReceiver); } catch (Throwable ignored) {}
         PlayerController.get().removeListener(this);
         if (isNoisyRegistered) {
             try {
