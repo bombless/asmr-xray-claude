@@ -27,7 +27,7 @@ final class HttpMediaDataSource extends MediaDataSource {
 
     private final String url;
     private final long size;
-    private volatile boolean closed;
+    private volatile boolean closed;\n    private long totalBytesRead;\n    private long cacheHits;\n    private long cacheMisses;\n    private long fetchFailures;
 
     private final LinkedHashMap<Integer, byte[]> cache =
             new LinkedHashMap<Integer, byte[]>(16, 0.75f, true) {
@@ -70,15 +70,15 @@ final class HttpMediaDataSource extends MediaDataSource {
         }
     }
 
-    @Override public long getSize() { return size; }
+    @Override public long getSize() { return size; }\n\n    synchronized String debugState() {\n        return "closed=" + closed + ",size=" + size + ",bytesRead=" + totalBytesRead\n                + ",cacheHits=" + cacheHits + ",cacheMisses=" + cacheMisses\n                + ",inflight=" + inflight.size() + ",activeHttp=" + active.size() + ",fetchFailures=" + fetchFailures;\n    }
 
     @Override public int readAt(long position, byte[] buffer, int offset, int length) throws IOException {
         if (closed) throw new IOException("closed");
         if (position < 0 || position >= size) return -1;
         if (length == 0) return 0;
         long t0 = System.currentTimeMillis();
-        int r = readAt0(position, buffer, offset, length);
-        android.util.Log.d("AsmrMedia", "readAt pos=" + position + " len=" + length + " -> " + r
+        int r;\n        try { r = readAt0(position, buffer, offset, length); }\n        catch (IOException e) {\n            android.util.Log.e("AsmrMedia", "READ_FAILED pos=" + position + " len=" + length + " state=" + debugState(), e);\n            throw e;\n        }
+        synchronized (this) { if (r > 0) totalBytesRead += r; }\n        android.util.Log.d("AsmrMedia", "readAt pos=" + position + " len=" + length + " -> " + r
                 + " in " + (System.currentTimeMillis() - t0) + "ms");
         return r;
     }
