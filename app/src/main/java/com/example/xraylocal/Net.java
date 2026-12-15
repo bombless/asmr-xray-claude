@@ -186,7 +186,9 @@ final class Net {
         return sslFactory;
     }
 
-    private static void connect(Conn c, String host, int port, boolean xray) throws IOException {\n        long started = System.currentTimeMillis();\n        android.util.Log.i("AsmrNet", "CONNECT_BEGIN host=" + host + ":" + port + " xray=" + xray);
+    private static void connect(Conn c, String host, int port, boolean xray) throws IOException {
+        long started = System.currentTimeMillis();
+        android.util.Log.i("AsmrNet", "CONNECT_BEGIN host=" + host + ":" + port + " xray=" + xray);
         Socket raw;
         if (xray) {
             raw = XrayCore.dial(host, port);
@@ -200,7 +202,8 @@ final class Net {
         SSLSocket ssl = (SSLSocket) factory().createSocket(raw, host, port, true);
         c.ssl = ssl;
         ssl.setSoTimeout(30_000); // enforced for direct sockets; Xray streams rely on the watchdog
-        ssl.startHandshake();\n        android.util.Log.i("AsmrNet", "CONNECT_OK host=" + host + ":" + port + " xray=" + xray + " elapsed=" + (System.currentTimeMillis()-started) + "ms");
+        ssl.startHandshake();
+        android.util.Log.i("AsmrNet", "CONNECT_OK host=" + host + ":" + port + " xray=" + xray + " elapsed=" + (System.currentTimeMillis()-started) + "ms");
         if (!HttpsURLConnection.getDefaultHostnameVerifier().verify(host, ssl.getSession())) {
             throw new SSLPeerUnverifiedException("Hostname not verified: " + host);
         }
@@ -327,7 +330,8 @@ final class Net {
         int ch;
         while ((ch = in.read()) != -1) {
             any = true;
-            if (ch == '\n') break;
+            if (ch == '
+') break;
             if (ch != '\r') sb.append((char) ch);
             if (sb.length() > 65536) throw new IOException("header line too long");
         }
@@ -426,7 +430,10 @@ final class Net {
             cancelWd();
             final Conn c = conn;
             if (c == null) return;
-            wd = WATCHDOG.schedule(() -> {\n                android.util.Log.e("AsmrNet", "WATCHDOG_TIMEOUT after=" + ms + "ms closing connection");\n                c.closeQuiet();\n            }, ms, TimeUnit.MILLISECONDS);
+            wd = WATCHDOG.schedule(() -> {
+                android.util.Log.e("AsmrNet", "WATCHDOG_TIMEOUT after=" + ms + "ms closing connection");
+                c.closeQuiet();
+            }, ms, TimeUnit.MILLISECONDS);
         }
 
         private synchronized void cancelWd() {
