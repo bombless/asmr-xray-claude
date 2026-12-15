@@ -233,6 +233,8 @@ final class Net {
                 if (body != null) c.out.write(body);
                 c.out.flush();
                 readHead(r, c);
+                android.util.Log.d("AsmrNet", "HTTP_RESPONSE host=" + host + " status=" + r.status
+                        + " range=" + (extra == null ? "" : extra.get("Range")) + " reused=" + reused);
                 return r;
             } catch (IOException e) {
                 r.abort();
